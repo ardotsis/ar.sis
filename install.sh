@@ -56,7 +56,7 @@ echo "Password hash generated."
 # Final confirmation
 echo
 echo "WARNING: ALL DATA ON $DISK WILL BE ERASED."
-read -r -p "Type ERASE $DISK to continue: " CONFIRM
+read -r -p "Type ERASE $DISK to continue: " CONFIRM </dev/tty
 
 if [[ "$CONFIRM" != "ERASE $DISK" ]]; then
     echo "Installation cancelled."
