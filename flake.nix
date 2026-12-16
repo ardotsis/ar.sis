@@ -1,5 +1,5 @@
 {
-  description = "Personal NixOS configuration";
+  description = "ar.sis's configurations.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
