@@ -11,7 +11,7 @@ trap 'rm -f "$HASH_FILE"' EXIT
 echo "== NixOS Installation =="
 
 # Resize mount size for '.rw-store'
-mount -o remount,size=14G,noatime /nix/.rw-store
+sudo mount -o remount,size=14G,noatime /nix/.rw-store
 
 # Require UEFI
 if [[ ! -d /sys/firmware/efi ]]; then
