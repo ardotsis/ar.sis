@@ -5,6 +5,9 @@
     ./disk-config.nix
   ];
 
+  # VMware guest support
+  virtualisation.vmware.guest.enable = true;
+
   # Bootloader: UEFI
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
