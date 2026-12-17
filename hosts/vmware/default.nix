@@ -6,7 +6,7 @@
   ];
 
   # VMware guest support
-  # virtualisation.vmware.guest.enable = true;
+  virtualisation.vmware.guest.enable = true;
 
   # Bootloader: UEFI
   boot.loader.systemd-boot.enable = true;

@@ -10,7 +10,6 @@ FLAKE="github:ardotsis/ar.sis?ref=$BRANCH#$HOST"
 
 NIX=(nix --extra-experimental-features 'nix-command flakes')
 
-
 # 1. Disko: partition, format and mount
 "${NIX[@]}" shell "$NIXPKGS#disko" \
     -c sh -c '
@@ -19,7 +18,6 @@ NIX=(nix --extra-experimental-features 'nix-command flakes')
             --yes-wipe-all-disks \
             --flake "$1"
     ' sh "$FLAKE" </dev/tty
-
 
 # 2. Generate password hash
 sudo install -d -m 700 /mnt/etc/secrets
@@ -36,7 +34,6 @@ trap 'rm -f "$PASSWORD_HASH"' EXIT
 sudo install -m 600 \
     "$PASSWORD_HASH" \
     /mnt/etc/secrets/kana-password
-
 
 # 3. Install NixOS
 sudo nixos-install --root /mnt --flake "$FLAKE"
