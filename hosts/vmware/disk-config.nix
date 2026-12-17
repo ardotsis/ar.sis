@@ -25,6 +25,7 @@
           content = {
             type = "luks";
             name = "cryptroot";
+            passwordFile = "/tmp/luks-password";
 
             content = {
               type = "filesystem";
