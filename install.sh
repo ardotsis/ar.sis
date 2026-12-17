@@ -10,6 +10,7 @@ FLAKE="github:ardotsis/ar.sis?ref=$BRANCH#$HOST"
 nix-shell -p disko --run \
     "sudo -E \"\$(command -v disko)\" \
     --mode destroy,format,mount \
+    --yes-wipe-all-disks \
     --flake '$FLAKE'"
 
 # generate password hash (sha-512)
