@@ -48,7 +48,7 @@ create_password_hash() {
 	printf '%s\n' "$user_password" | run_nix shell \
 		"$nixpkgs#openssl" \
 		"$nixpkgs#coreutils" \
-		-c sh -c 'umask 077; openssl passwd -6 > "$1"' \
+		-c sh -c 'umask 077; openssl passwd -6 -stdin > "$1"' \
 		sh "$PASSWORD_HASH"
 }
 
