@@ -1,78 +1,23 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+set -euo pipefail
 
-FLAKE="github:ardotsis/ar.sis?ref=test#vmware"
-DISKO="github:nix-community/disko/latest#disko-install"
-DISK="${1:-/dev/sda}"
+HOST="$1"
+BRANCH="test"
 
-HASH_FILE="$(mktemp /tmp/kana-password.XXXXXX)"
-trap 'rm -f "$HASH_FILE"' EXIT
+FLAKE="github:ardotsis/ar.sis?ref=$BRANCH#$HOST"
 
-echo "== NixOS Installation =="
+# disko automatically mount the disk (/mnt)
+nix-shell -p disko --run \
+    "sudo -E \"\$(command -v disko)\" \
+    --mode destroy,format,mount \
+    --flake '$FLAKE'"
 
-# Resize mount size for '.rw-store'
-sudo mount -o remount,size=14G,noatime /nix/.rw-store
+# generate password hash (sha-512)
+sudo mkdir -p /mnt/etc/secrets
 
-# Require UEFI
-if [[ ! -d /sys/firmware/efi ]]; then
-    echo "Error: VM is not booted in UEFI mode." >&2
-    exit 1
-fi
+nix-shell -p openssl --run 'openssl passwd -6' |
+    sudo tee /mnt/etc/secrets/kana-password >/dev/null
 
-# Check target disk
-if [[ ! -b "$DISK" ]]; then
-    echo "Error: Disk not found: $DISK" >&2
-    exit 1
-fi
+sudo chmod 600 /mnt/etc/secrets/kana-password
 
-echo
-echo "Target disk:"
-lsblk -d -o NAME,SIZE,MODEL "$DISK"
-
-if lsblk -nrpo MOUNTPOINT "$DISK" | grep -qE '^/'; then
-    echo "Error: Target disk has mounted partitions." >&2
-    exit 1
-fi
-
-# Generate password hash
-echo
-echo "== Set kana login password =="
-
-nix --extra-experimental-features 'nix-command flakes' shell \
-    github:NixOS/nixpkgs/nixos-26.11#openssl \
-    github:NixOS/nixpkgs/nixos-26.11#coreutils \
-    --command bash -c \
-    'openssl passwd -6 > "$1"' _ "$HASH_FILE"
-
-if ! grep -q '^\$6\$' "$HASH_FILE"; then
-    echo "Error: Password hash generation failed." >&2
-    exit 1
-fi
-
-chmod 600 "$HASH_FILE"
-
-echo "Password hash generated."
-
-# Final confirmation
-echo
-echo "WARNING: ALL DATA ON $DISK WILL BE ERASED."
-read -r -p "Type ERASE $DISK to continue: " CONFIRM </dev/tty
-
-if [[ "$CONFIRM" != "ERASE $DISK" ]]; then
-    echo "Installation cancelled."
-    exit 1
-fi
-
-# Install
-echo
-echo "== Installing NixOS =="
-
-sudo nix --extra-experimental-features 'nix-command flakes' run \
-    "$DISKO" -- \
-    --write-efi-boot-entries \
-    --flake "$FLAKE" \
-    --disk main "$DISK" \
-    --extra-files "$HASH_FILE" /etc/secrets/kana-password
-
-echo
-echo "Installation completed."
+sudo nixos-install --root /mnt --flake "$FLAKE"
