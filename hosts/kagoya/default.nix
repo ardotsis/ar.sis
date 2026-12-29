@@ -10,7 +10,6 @@
   # Bootloader: Legacy BIOS + GRUB
   boot.loader.grub = {
     enable = true;
-    device = "/dev/vda";
   };
 
   # Hostname
