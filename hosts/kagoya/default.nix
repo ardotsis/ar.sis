@@ -29,11 +29,11 @@
     matchConfig.Name = "ens3";
 
     address = [
-      "133.18.143.165/23"
+      "220.145.130.162/23"
     ];
 
     routes = [
-      { Gateway = "133.18.142.1"; }
+      { Gateway = "220.145.130.1"; }
     ];
 
     networkConfig.IPv6AcceptRA = true;
