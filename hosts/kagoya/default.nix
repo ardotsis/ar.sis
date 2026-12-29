@@ -44,9 +44,9 @@
   i18n.defaultLocale = "en_US.UTF-8";
 
   # User
-  users.users.kana = {
+  users.users.ardotsis = {
     isNormalUser = true;
-    description = "kana";
+    description = "ar.sis";
     extraGroups = [
       "wheel" 
       "docker" 

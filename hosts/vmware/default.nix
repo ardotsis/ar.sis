@@ -37,13 +37,13 @@
   };
 
   # User
-  users.users.kana = {
+  users.users.ardotsis = {
     isNormalUser = true;
-    description = "kana";
+    description = "ar.sis";
     extraGroups = [ "wheel" "networkmanager" ];
 
     # Password hash supplied during installation.
-    hashedPasswordFile = "/etc/secrets/kana-password";
+    hashedPasswordFile = "/etc/secrets/ardotsis-password";
 
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIImcb1QzMP4076OAQ3bowstV9ueSKHXxmlshqtQaiLSz ardotsis@windows"
@@ -65,7 +65,7 @@
     enable = true;
   }
 
-  users.users.kana.packages = with pkgs; [
+  users.users.ardotsis.packages = with pkgs; [
     kdePackages.kate
   ];
 
