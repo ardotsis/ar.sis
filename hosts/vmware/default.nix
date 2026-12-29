@@ -46,7 +46,7 @@
     hashedPasswordFile = "/etc/secrets/kana-password";
 
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIImcb1QzMP4076OAQ3bowstV9ueSKHXxmlshqtQaiLSz nixos-vmware"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIImcb1QzMP4076OAQ3bowstV9ueSKHXxmlshqtQaiLSz ardotsis@windows"
     ];
   };
 
@@ -61,7 +61,9 @@
     vimAlias = true;
   };
 
-  programs.firefox.enable = true;
+  programs.git = {
+    enable = true;
+  }
 
   users.users.kana.packages = with pkgs; [
     kdePackages.kate

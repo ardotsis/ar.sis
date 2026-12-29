@@ -1,0 +1,83 @@
+{ ... }:
+
+{
+  imports = [
+    ./disk-config.nix
+  ];
+
+  # Bootloader: Legacy BIOS + GRUB
+  boot.loader.grub = {
+    enable = true;
+    device = "/dev/vda";
+  };
+
+  # Hostname
+  networking.hostName = "kagoya";
+
+  # Network: systemd-networkd
+  networking.useDHCP = false;
+  networking.nameservers = [
+    "210.134.55.219"
+    "210.134.48.31"
+  ];
+
+  systemd.network.enable = true;
+
+  systemd.network.networks."10-ens3" = {
+    matchConfig.Name = "ens3";
+
+    address = [
+      "133.18.143.165/23"
+    ];
+
+    routes = [
+      { Gateway = "133.18.142.1"; }
+    ];
+
+    networkConfig.IPv6AcceptRA = true;
+
+    linkConfig.RequiredForOnline = "routable";
+  };
+
+  # Locale
+  time.timeZone = "Asia/Tokyo";
+  i18n.defaultLocale = "en_US.UTF-8";
+
+  # User
+  users.users.kana = {
+    isNormalUser = true;
+    description = "kana";
+    extraGroups = [
+      "wheel" 
+      "docker" 
+    ];
+
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEw+6vzm3sc0bo3otIC/soWB4mfjncY6xNEkj+G5wN4B ardotsis@windows"
+    ];
+  };
+
+  security.sudo.wheelNeedsPassword = false;
+
+  # SSH
+  services.openssh = {
+    enable = true;
+    openFirewall = true;
+
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+      PermitRootLogin = "no";
+    };
+  };
+
+  # Editor
+  programs.neovim = {
+    enable = true;
+    defaultEditor = true;
+    viAlias = true;
+    vimAlias = true;
+  };
+
+  system.stateVersion = "26.11";
+}

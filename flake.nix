@@ -15,6 +15,7 @@
       modules = [
         disko.nixosModules.disko
         ./hosts/vmware
+        ./hosts/kagoya
       ];
     };
   };
