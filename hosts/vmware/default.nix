@@ -63,7 +63,7 @@
 
   programs.git = {
     enable = true;
-  }
+  };
 
   users.users.ardotsis.packages = with pkgs; [
     kdePackages.kate
