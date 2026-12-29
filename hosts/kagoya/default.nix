@@ -54,6 +54,8 @@
       "docker" 
     ];
 
+    hashedPasswordFile = "/etc/secrets/ardotsis-password";
+
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEw+6vzm3sc0bo3otIC/soWB4mfjncY6xNEkj+G5wN4B ardotsis@windows"
     ];
