@@ -5,6 +5,8 @@
     ./disk-config.nix
   ];
 
+  virtualisation.docker.enable = true;
+
   # Bootloader: Legacy BIOS + GRUB
   boot.loader.grub = {
     enable = true;
