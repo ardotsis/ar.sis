@@ -9,14 +9,24 @@
   };
 
   outputs = { nixpkgs, disko, ... }: {
-    nixosConfigurations.vmware = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
+    nixosConfigurations = {
+      vmware = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
 
-      modules = [
-        disko.nixosModules.disko
-        ./hosts/vmware
-        ./hosts/kagoya
-      ];
+        modules = [
+          disko.nixosModules.disko
+          ./hosts/vmware
+        ];
+      };
+
+      kagoya = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+
+        modules = [
+          disko.nixosModules.disko
+          ./hosts/kagoya
+        ];
+      };
     };
   };
 }
