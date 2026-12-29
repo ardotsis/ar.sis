@@ -2,105 +2,267 @@
 set -euo pipefail
 umask 077
 
-LUKS_PASSWORD_FILE="/tmp/luks-password"
-PASSWORD_HASH=""
+# ===========================================================================
+# Global configuration
+# ===========================================================================
+
+readonly NIXPKGS="github:NixOS/nixpkgs/nixos-26.11"
+
+readonly GIT_REPO="ardotsis/ar.sis"
+readonly GIT_BRANCH="main"
+
+readonly USER_NAME="ardotsis"
+readonly USER_PASSWORD_HASH_PATH="/mnt/etc/secrets/${USER_NAME}-password"
+
+readonly LUKS_PASSWORD_FILE="/tmp/luks-password"
+
 USER_PASSWORD=""
 LUKS_PASSWORD=""
+PASSWORD_HASH_FILE=""
+LUKS_PASSWORD_FILE_READY=0
 
-remove_luks_password() {
-	sudo rm -f "$LUKS_PASSWORD_FILE"
-}
+# ===========================================================================
+# Cleanup
+# ===========================================================================
 
 cleanup() {
-	if [[ -n "$PASSWORD_HASH" ]]; then
-		rm -f "$PASSWORD_HASH"
+	if [[ -n "$PASSWORD_HASH_FILE" ]]; then
+		rm -f -- "$PASSWORD_HASH_FILE"
 	fi
-	remove_luks_password
+
+	if (( LUKS_PASSWORD_FILE_READY )); then
+		sudo rm -f -- "$LUKS_PASSWORD_FILE" || true
+	fi
+
+	unset USER_PASSWORD LUKS_PASSWORD
 }
 
-prompt_passwords() {
-	read -r -s -p "User password: " USER_PASSWORD </dev/tty
-	printf '\n'
-	read -r -s -p "LUKS password: " LUKS_PASSWORD </dev/tty
-	printf '\n'
+trap cleanup EXIT
 
-	if [[ -z "$USER_PASSWORD" || -z "$LUKS_PASSWORD" ]]; then
-		echo "Passwords must not be empty." >&2
-		exit 1
-	fi
+# ===========================================================================
+# Host configuration
+# ===========================================================================
+
+get_disk_mode() {
+	local host="$1"
+
+	case "$host" in
+		vmware)
+			printf 'luks'
+			;;
+		kagoya)
+			printf 'plain'
+			;;
+		*)
+			echo "Unknown host: $host" >&2
+			return 1
+			;;
+	esac
 }
+
+# ===========================================================================
+# Common utilities
+# ===========================================================================
 
 run_nix() {
 	nix --extra-experimental-features 'nix-command flakes' "$@"
 }
 
-prepare_luks_password() {
-	local luks_password="$1"
+prompt_user_password() {
+	read -r -s -p "User password: " USER_PASSWORD </dev/tty
+	printf '\n'
 
-	printf '%s\n' "$luks_password" | sudo install -m 600 /dev/stdin "$LUKS_PASSWORD_FILE"
+	if [[ -z "$USER_PASSWORD" ]]; then
+		echo "User password must not be empty." >&2
+		return 1
+	fi
 }
 
 create_password_hash() {
-	local user_password="$1"
-	local nixpkgs="$2"
+	PASSWORD_HASH_FILE="$(mktemp /tmp/ardotsis-password.XXXXXX)"
 
-	# Hash the user password before disk setup.
-	printf '%s\n' "$user_password" | run_nix shell \
-		"$nixpkgs#openssl" \
-		"$nixpkgs#coreutils" \
-		-c sh -c 'umask 077; openssl passwd -6 -stdin > "$1"' \
-		sh "$PASSWORD_HASH"
-}
-
-partition_and_mount() {
-	local nixpkgs="$1"
-	local flake="$2"
-
-	# 1. Disko: partition, format and mount
-	run_nix shell "$nixpkgs#disko" \
-		-c sh -c '
-            sudo -E "$(command -v disko)" \
-                --mode destroy,format,mount \
-                --yes-wipe-all-disks \
-                --flake "$1"
-        ' sh "$flake" </dev/tty
+	printf '%s\n' "$USER_PASSWORD" |
+		run_nix shell "$NIXPKGS#openssl" \
+			-c openssl passwd -6 -stdin \
+			> "$PASSWORD_HASH_FILE"
 }
 
 install_password_hash() {
 	sudo install -d -m 700 /mnt/etc/secrets
-	sudo install -m 600 "$PASSWORD_HASH" /mnt/etc/secrets/kana-password
-	rm -f "$PASSWORD_HASH"
-	PASSWORD_HASH=""
+
+	sudo install -m 600 \
+		"$PASSWORD_HASH_FILE" \
+		"$USER_PASSWORD_HASH_PATH"
+
+	rm -f -- "$PASSWORD_HASH_FILE"
+	PASSWORD_HASH_FILE=""
 }
+
+# ===========================================================================
+# Disko
+# ===========================================================================
+
+partition_and_mount() {
+	local flake="$1"
+
+	# WARNING: Destructive operation.
+	# Destroys, formats and mounts disks defined in the Disko configuration.
+
+	run_nix shell "$NIXPKGS#disko" \
+		-c sh -c '
+			disko_bin="$(command -v disko)"
+
+			sudo -E "$disko_bin" \
+				--mode destroy,format,mount \
+				--yes-wipe-all-disks \
+				--flake "$1"
+		' sh "$flake" </dev/tty
+}
+
+# ===========================================================================
+# LUKS setup: VMware
+# ===========================================================================
+
+prompt_luks_password() {
+	read -r -s -p "LUKS password: " LUKS_PASSWORD </dev/tty
+	printf '\n'
+
+	if [[ -z "$LUKS_PASSWORD" ]]; then
+		echo "LUKS password must not be empty." >&2
+		return 1
+	fi
+}
+
+prepare_luks_password() {
+	# Mark the file for cleanup even if installation fails.
+	LUKS_PASSWORD_FILE_READY=1
+
+	# Do not append a newline to the password.
+	printf '%s' "$LUKS_PASSWORD" |
+		sudo install -m 600 /dev/stdin "$LUKS_PASSWORD_FILE"
+
+	unset LUKS_PASSWORD
+}
+
+remove_luks_password() {
+	if (( LUKS_PASSWORD_FILE_READY )); then
+		sudo rm -f -- "$LUKS_PASSWORD_FILE"
+		LUKS_PASSWORD_FILE_READY=0
+	fi
+}
+
+setup_luks_disk() {
+	local flake="$1"
+
+	prompt_luks_password
+	prepare_luks_password
+
+	partition_and_mount "$flake"
+
+	remove_luks_password
+}
+
+# ===========================================================================
+# Unencrypted disk setup: Kagoya
+# ===========================================================================
+
+setup_plain_disk() {
+	local flake="$1"
+
+	partition_and_mount "$flake"
+}
+
+# ===========================================================================
+# Disk setup dispatcher
+# ===========================================================================
+
+setup_disk() {
+	local disk_mode="$1"
+	local flake="$2"
+
+	case "$disk_mode" in
+		luks)
+			setup_luks_disk "$flake"
+			;;
+		plain)
+			setup_plain_disk "$flake"
+			;;
+		*)
+			echo "Unsupported disk mode: $disk_mode" >&2
+			return 1
+			;;
+	esac
+}
+
+# ===========================================================================
+# NixOS installation
+# ===========================================================================
 
 install_system() {
 	local flake="$1"
 
 	sudo nixos-install --root /mnt --flake "$flake"
-	sudo reboot now
 }
 
+# ===========================================================================
+# Main
+# ===========================================================================
+
 main() {
-	local host="${1:?Usage: $0 <host>}"
-	local nixpkgs="github:NixOS/nixpkgs/nixos-26.11"
-	local flake="github:ardotsis/ar.sis?ref=main#$host"
+	if (( $# != 1 )); then
+		echo "Usage: $0 <host>" >&2
+		exit 1
+	fi
 
-	prompt_passwords
+	local host="$1"
+	local disk_mode
+	local flake="github:${GIT_REPO}?ref=${GIT_BRANCH}#${host}"
 
-	PASSWORD_HASH="$(mktemp /tmp/kana-password.XXXXXX)"
-	trap cleanup EXIT
+	# -----------------------------------------------------------------------
+	# Configuration
+	# -----------------------------------------------------------------------
 
-	prepare_luks_password "$LUKS_PASSWORD"
-	unset LUKS_PASSWORD
+	disk_mode="$(get_disk_mode "$host")"
 
-	create_password_hash "$USER_PASSWORD" "$nixpkgs"
+	echo "========================================"
+	echo " NixOS Installation"
+	echo "========================================"
+	echo " Host:       $host"
+	echo " Disk mode:  $disk_mode"
+	echo " User:       $USER_NAME"
+	echo " Repository: $GIT_REPO"
+	echo " Branch:     $GIT_BRANCH"
+	echo " Flake:      $flake"
+	echo "========================================"
+	echo
+
+	# -----------------------------------------------------------------------
+	# 1. User password
+	# -----------------------------------------------------------------------
+
+	prompt_user_password
+	create_password_hash
 	unset USER_PASSWORD
 
-	partition_and_mount "$nixpkgs" "$flake"
+	# -----------------------------------------------------------------------
+	# 2. Disk preparation
+	# -----------------------------------------------------------------------
 
-	remove_luks_password
+	setup_disk "$disk_mode" "$flake"
+
+	# -----------------------------------------------------------------------
+	# 3. Install user password hash
+	# -----------------------------------------------------------------------
+
 	install_password_hash
+
+	# -----------------------------------------------------------------------
+	# 4. Install NixOS
+	# -----------------------------------------------------------------------
+
 	install_system "$flake"
+	
+	sudo reboot now
 }
 
 main "$@"
