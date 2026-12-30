@@ -60,6 +60,33 @@ get_disk_mode() {
 	esac
 }
 
+get_boot_mode() {
+	local host="$1"
+
+	case "$host" in
+		vmware)
+			printf 'UEFI'
+			;;
+		kagoya)
+			printf 'BIOS'
+			;;
+		*)
+			echo "Unknown host: $host" >&2
+			return 1
+			;;
+	esac
+}
+
+get_current_boot_mode() {
+	if [[ -d /sys/firmware/efi ]]; then
+		printf 'UEFI'
+	elif [[ -d /sys/firmware ]]; then
+		printf 'BIOS'
+	else
+		printf 'UNKNOWN'
+	fi
+}
+
 # ===========================================================================
 # Common utilities
 # ===========================================================================
@@ -216,13 +243,31 @@ main() {
 
 	local host="$1"
 	local disk_mode
+	local boot_mode
+	local current_boot_mode
 	local flake="github:${GIT_REPO}?ref=${GIT_BRANCH}#${host}"
+	local green=$'\033[32m'
+	local red=$'\033[31m'
+	local reset=$'\033[0m'
+	local boot_status
+	local firmware_status
+	local boot_modes_match=0
 
 	# -----------------------------------------------------------------------
 	# Configuration
 	# -----------------------------------------------------------------------
 
 	disk_mode="$(get_disk_mode "$host")"
+	boot_mode="$(get_boot_mode "$host")"
+	current_boot_mode="$(get_current_boot_mode)"
+	boot_status="${green}OK${reset}"
+
+	if [[ "$boot_mode" == "$current_boot_mode" ]]; then
+		firmware_status="${green}OK${reset}"
+		boot_modes_match=1
+	else
+		firmware_status="${red}BAD${reset}"
+	fi
 
 	echo "========================================"
 	echo " NixOS Installation"
@@ -233,8 +278,14 @@ main() {
 	echo " Repository: $GIT_REPO"
 	echo " Branch:     $GIT_BRANCH"
 	echo " Flake:      $flake"
+	printf ' Host boot:  %-8s %s\n' "$boot_mode" "$boot_status"
+	printf ' Firmware:   %-8s %s\n' "$current_boot_mode" "$firmware_status"
 	echo "========================================"
 	echo
+
+	if (( ! boot_modes_match )); then
+		exit 1
+	fi
 
 	# -----------------------------------------------------------------------
 	# 1. User password

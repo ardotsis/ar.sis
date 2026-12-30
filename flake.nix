@@ -23,6 +23,7 @@
         system = "x86_64-linux";
 
         modules = [
+          ./hosts/kagoya/iso.nix
           disko.nixosModules.disko
           ./hosts/kagoya
         ];
