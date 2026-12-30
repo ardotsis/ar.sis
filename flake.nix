@@ -10,6 +10,7 @@
 
   outputs = { nixpkgs, disko, ... }: {
     nixosConfigurations = {
+      # VMware
       vmware = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
 
@@ -19,13 +20,22 @@
         ];
       };
 
+      # KAGOYA VPS
       kagoya = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
 
         modules = [
-          ./hosts/kagoya/iso.nix
           disko.nixosModules.disko
           ./hosts/kagoya
+        ];
+      };
+
+      # KAGOYA Installer ISO (cloud init)
+      kagoya-iso = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+
+        modules = [
+          ./hosts/kagoya/iso.nix
         ];
       };
     };
